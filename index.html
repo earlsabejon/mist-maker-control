@@ -38,11 +38,6 @@ button {
     color: white;
 }
 
-.voice {
-    background: #0077b6;
-    color: white;
-}
-
 input {
     padding: 12px;
     font-size: 16px;
@@ -67,10 +62,6 @@ input {
 
 <br><br>
 
-<button class="voice" onclick="startVoice()">
-🎤 Start Listening
-</button>
-
 <button class="on" onclick="sendCommand('on')">
 Turn ON
 </button>
@@ -79,7 +70,7 @@ Turn ON
 Turn OFF
 </button>
 
-<p id="status">System ready</p>
+<p id="status">Starting voice recognition...</p>
 <p id="result">You said: Nothing yet</p>
 
 <script>
@@ -93,7 +84,7 @@ const result = document.getElementById("result");
 const ipInput = document.getElementById("ip");
 
 let recognition;
-let keepListening = false;
+let keepListening = true;
 let isListening = false;
 
 // ESP32 COMMAND
@@ -198,33 +189,25 @@ if (!SpeechRecognition) {
     };
 }
 
-// START LISTENING
-function startVoice() {
-
-    keepListening = true;
+// AUTOMATIC START
+function startAutomatically() {
 
     if (recognition && !isListening) {
 
         try {
             recognition.start();
         } catch (error) {
-            status.innerText = "Unable to start.";
             console.log(error);
         }
     }
 }
 
-// STOP LISTENING
-function stopVoice() {
-
-    keepListening = false;
-
-    if (recognition && isListening) {
-        recognition.stop();
-    }
-}
+window.addEventListener("load", function() {
+    startAutomatically();
+});
 
 </script>
+
 <script>
 if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("./service-worker.js")
@@ -232,5 +215,6 @@ if ("serviceWorker" in navigator) {
         .catch(error => console.error("Service Worker error:", error));
 }
 </script>
+
 </body>
 </html>

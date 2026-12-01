@@ -57,19 +57,12 @@ input {
 <h1>🌫️ Voice Mist Maker</h1>
 
 <p>ESP32 IP Address:</p>
-
 <input id="ip" value="10.110.249.200">
 
 <br><br>
 
 <p>Duration (seconds):</p>
 <input id="duration" type="number" value="60" min="1">
-
-<br><br>
-
-<button onclick="setDuration()">
-Set Duration
-</button>
 
 <br><br>
 
@@ -92,6 +85,7 @@ const SpeechRecognition =
 const status = document.getElementById("status");
 const result = document.getElementById("result");
 const ipInput = document.getElementById("ip");
+const durationInput = document.getElementById("duration");
 
 let recognition;
 let keepListening = true;
@@ -99,7 +93,7 @@ let isListening = false;
 let lastCommandTime = 0;
 
 // SEND COMMAND TO ESP32
-function sendCommand(command) {
+function sendCommand(command, spokenDuration = null) {
 
     const ESP32_IP = "http://" + ipInput.value.trim();
 
@@ -107,10 +101,11 @@ function sendCommand(command) {
 
     if (command === "on") {
 
-        const durationInput = document.getElementById("duration");
-        const duration = durationInput.value;
+        let duration = spokenDuration !== null
+            ? spokenDuration
+            : Number(durationInput.value);
 
-        if (!duration || Number(duration) <= 0) {
+        if (!duration || duration <= 0) {
             status.innerText = "Enter a valid duration!";
             return;
         }
@@ -153,33 +148,80 @@ function sendCommand(command) {
     });
 }
 
-function setDuration() {
+// PROCESS VOICE COMMAND
+function processCommand(command) {
 
-    const ESP32_IP = "http://" + ipInput.value.trim();
+    command = command.toLowerCase().trim();
 
-    const duration = document.getElementById("duration").value;
+    const now = Date.now();
 
-    if (!duration || Number(duration) <= 0) {
-        status.innerText = "Enter a valid duration!";
+    // Prevent repeated commands
+    if (now - lastCommandTime < 2000) {
         return;
     }
 
-    status.innerText = "Setting duration...";
+    // OFF COMMAND
+    if (
+        command.includes("turn off") ||
+        command.includes("mist off") ||
+        command.includes("switch off") ||
+        command.includes("stop") ||
+        command.includes("shut off")
+    ) {
 
-    fetch(ESP32_IP + "/set-duration?seconds=" + encodeURIComponent(duration))
-    .then(response => {
+        lastCommandTime = now;
+        sendCommand("off");
+        return;
+    }
 
-        if (!response.ok) {
-            throw new Error("HTTP error");
+    // DETECT DURATION IN SPEECH
+    const match = command.match(
+        /(\d+)\s*(second|seconds|minute|minutes|hour|hours)/
+    );
+
+    let spokenDuration = null;
+
+    if (match) {
+
+        const amount = parseInt(match[1]);
+        const unit = match[2];
+
+        spokenDuration = amount;
+
+        if (unit.includes("minute")) {
+            spokenDuration = amount * 60;
         }
 
-        status.innerText = "Duration set to " + duration + " seconds!";
-    })
-    .catch(error => {
+        if (unit.includes("hour")) {
+            spokenDuration = amount * 3600;
+        }
+    }
 
-        status.innerText = "Failed to set duration!";
-        console.log(error);
-    });
+    // ON COMMAND
+    if (
+        command.includes("turn on") ||
+        command.includes("switch on") ||
+        command.includes("mist on") ||
+        command.includes("start") ||
+        command.includes("activate")
+    ) {
+
+        lastCommandTime = now;
+
+        if (spokenDuration !== null) {
+
+            status.innerText =
+                "Voice duration: " + spokenDuration + " seconds";
+
+            sendCommand("on", spokenDuration);
+
+        } else {
+
+            sendCommand("on");
+        }
+
+        return;
+    }
 }
 
 // SPEECH RECOGNITION
@@ -193,7 +235,7 @@ if (!SpeechRecognition) {
 
     recognition.lang = "en-US";
     recognition.continuous = true;
-    recognition.interimResults = true;
+    recognition.interimResults = false;
 
     recognition.onstart = function() {
 
@@ -201,33 +243,19 @@ if (!SpeechRecognition) {
         status.innerText = "Listening continuously...";
     };
 
-recognition.onresult = function(event) {
+    recognition.onresult = function(event) {
 
-    for (let i = event.resultIndex; i < event.results.length; i++) {
-
-        const transcript = event.results[i][0].transcript
+        const transcript =
+            event.results[event.results.length - 1][0].transcript
             .toLowerCase()
             .trim();
 
         result.innerText = "You said: " +
             transcript.split(/\s+/).slice(-5).join(" ");
 
-        // Detect ON immediately, even during incomplete speech
-        if (/\bon\b/.test(transcript)) {
+        processCommand(transcript);
+    };
 
-            sendCommand("on");
-            status.innerText = "ON command detected!";
-            continue;
-        }
-
-        // Detect OFF immediately, even during incomplete speech
-        if (/\boff\b/.test(transcript)) {
-
-            sendCommand("off");
-            status.innerText = "OFF command detected!";
-        }
-    }
-};
     recognition.onerror = function(event) {
 
         console.log("Speech error:", event.error);
@@ -277,13 +305,12 @@ function startAutomatically() {
 }
 
 window.addEventListener("load", function() {
-
     startAutomatically();
 });
-</script>
 
-<script>
+// SERVICE WORKER
 if ("serviceWorker" in navigator) {
+
     navigator.serviceWorker.register("./service-worker.js")
         .then(() => console.log("App ready"))
         .catch(error => console.error("Service Worker error:", error));

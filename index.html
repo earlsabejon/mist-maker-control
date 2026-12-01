@@ -7,6 +7,7 @@
 
   <style>
     body {
+      <button onclick="testVoice()">🎤 Test Microphone</button>
       font-family: Arial, sans-serif;
       text-align: center;
       background: #eaf6ff;
@@ -207,6 +208,9 @@ function stopVoice() {
         recognition.stop();
     }
 }
+  window.addEventListener("load", function() {
+    testVoice();
+});
 </script>
 
 </body>

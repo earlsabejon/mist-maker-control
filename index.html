@@ -74,7 +74,6 @@ Turn OFF
 <p id="result">You said: Nothing yet</p>
 
 <script>
-
 const SpeechRecognition =
     window.SpeechRecognition ||
     window.webkitSpeechRecognition;
@@ -86,16 +85,29 @@ const ipInput = document.getElementById("ip");
 let recognition;
 let keepListening = true;
 let isListening = false;
+let lastCommandTime = 0;
 
-// ESP32 COMMAND
+// SEND COMMAND TO ESP32
 function sendCommand(command) {
 
     const ESP32_IP = "http://" + ipInput.value.trim();
 
     status.innerText = "Sending " + command + "...";
 
-    fetch(ESP32_IP + "/" + command)
+    // Prevent waiting forever for the ESP32
+    const controller = new AbortController();
+
+    const timeout = setTimeout(() => {
+        controller.abort();
+    }, 5000);
+
+    fetch(ESP32_IP + "/" + command, {
+        signal: controller.signal
+    })
     .then(response => {
+
+        clearTimeout(timeout);
+
         if (!response.ok) {
             throw new Error("HTTP error");
         }
@@ -103,7 +115,15 @@ function sendCommand(command) {
         status.innerText = command.toUpperCase() + " command sent!";
     })
     .catch(error => {
-        status.innerText = "Connection failed!";
+
+        clearTimeout(timeout);
+
+        if (error.name === "AbortError") {
+            status.innerText = "ESP32 response timed out!";
+        } else {
+            status.innerText = "Connection failed!";
+        }
+
         console.log(error);
     });
 }
@@ -122,24 +142,40 @@ if (!SpeechRecognition) {
     recognition.interimResults = true;
 
     recognition.onstart = function() {
+
         isListening = true;
         status.innerText = "Listening continuously...";
     };
 
     recognition.onresult = function(event) {
 
-        const lastResult =
-            event.results[event.results.length - 1];
+        let transcript = "";
 
-        const transcript =
-            lastResult[0].transcript.toLowerCase().trim();
+        // Read all results from this recognition session
+        for (let i = event.resultIndex; i < event.results.length; i++) {
 
-       const words = transcript.split(" ");
-const limitedSpeech = words.slice(-5).join(" ");
+            transcript += event.results[i][0].transcript + " ";
+        }
 
-result.innerText = "You said: " + limitedSpeech;
+        transcript = transcript.toLowerCase().trim();
+
+        // Limit display to the last 5 words
+        const words = transcript.split(/\s+/);
+        const limitedSpeech = words.slice(-5).join(" ");
+
+        result.innerText = "You said: " + limitedSpeech;
+
+        // Process only finalized speech
+        const lastResult = event.results[event.results.length - 1];
 
         if (lastResult.isFinal) {
+
+            const now = Date.now();
+
+            // Prevent commands from triggering too frequently
+            if (now - lastCommandTime < 1500) {
+                return;
+            }
 
             if (
                 transcript.includes("turn on") ||
@@ -148,6 +184,7 @@ result.innerText = "You said: " + limitedSpeech;
                 transcript.includes("switch on")
             ) {
 
+                lastCommandTime = now;
                 sendCommand("on");
 
             } else if (
@@ -157,18 +194,23 @@ result.innerText = "You said: " + limitedSpeech;
                 transcript.includes("switch off")
             ) {
 
+                lastCommandTime = now;
                 sendCommand("off");
-
-            } else {
-
-                status.innerText = "Command not recognized.";
             }
         }
     };
 
     recognition.onerror = function(event) {
-        status.innerText = "Speech error: " + event.error;
-        console.log(event.error);
+
+        console.log("Speech error:", event.error);
+
+        if (event.error === "not-allowed") {
+            status.innerText = "Microphone permission denied.";
+        }
+
+        if (event.error === "network") {
+            status.innerText = "Speech recognition network error.";
+        }
     };
 
     recognition.onend = function() {
@@ -179,7 +221,8 @@ result.innerText = "You said: " + limitedSpeech;
 
             setTimeout(function() {
 
-                if (keepListening) {
+                if (keepListening && !isListening) {
+
                     try {
                         recognition.start();
                     } catch (error) {
@@ -187,7 +230,7 @@ result.innerText = "You said: " + limitedSpeech;
                     }
                 }
 
-            }, 1000);
+            }, 500);
         }
     };
 }
@@ -206,9 +249,9 @@ function startAutomatically() {
 }
 
 window.addEventListener("load", function() {
+
     startAutomatically();
 });
-
 </script>
 
 <script>

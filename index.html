@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html>
 <head>
@@ -37,16 +36,16 @@
       color: white;
     }
 
-    .voice {
-      background: #0077b6;
-      color: white;
-    }
-
     input {
       padding: 12px;
       font-size: 16px;
       width: 80%;
       max-width: 300px;
+    }
+
+    #status {
+      font-weight: bold;
+      color: #0077b6;
     }
   </style>
 </head>
@@ -56,16 +55,11 @@
   <h1>🌫️ Voice Mist Maker</h1>
 
   <p>ESP32 IP Address:</p>
-  <input id="ip" value="192.168.1.100"
+
+  <input id="ip" value="192.168.4.1"
          placeholder="Enter ESP32 IP">
-  
+
   <br><br>
-
-  <button class="voice" onclick="startVoice()">
-    🎤 Speak
-  </button>
-
-  <br>
 
   <button class="on" onclick="sendCommand('on')">
     Turn ON
@@ -75,116 +69,146 @@
     Turn OFF
   </button>
 
-  <p id="status">System ready</p>
+  <p id="status">Starting voice recognition...</p>
+  <p id="result">You said: Nothing yet</p>
 
   <script>
+
     const SpeechRecognition =
-        window.SpeechRecognition ||
-        window.webkitSpeechRecognition;
+      window.SpeechRecognition ||
+      window.webkitSpeechRecognition;
 
     const status = document.getElementById("status");
     const result = document.getElementById("result");
+    const ipInput = document.getElementById("ip");
 
     let recognition;
     let keepListening = true;
     let isListening = false;
 
+    // SEND COMMAND TO ESP32
+    function sendCommand(command) {
+
+      const ESP32_IP = "http://" + ipInput.value.trim();
+
+      status.innerText = "Sending " + command + " command...";
+
+      fetch(ESP32_IP + "/" + command)
+        .then(response => {
+          if (!response.ok) {
+            throw new Error("HTTP error");
+          }
+
+          status.innerText = "Mist maker " + command.toUpperCase() + " command sent!";
+        })
+        .catch(error => {
+          status.innerText =
+            "Connection error. Check ESP32 IP and Wi-Fi.";
+          console.log(error);
+        });
+    }
+
+    // SPEECH RECOGNITION
     if (!SpeechRecognition) {
-        status.innerText = "Speech recognition not supported.";
+
+      status.innerText =
+        "Speech recognition is not supported. Use Chrome.";
+
     } else {
-        recognition = new SpeechRecognition();
 
-        recognition.lang = "en-US";
-        recognition.continuous = true;
-        recognition.interimResults = false;
+      recognition = new SpeechRecognition();
 
-        recognition.onstart = function() {
-            isListening = true;
-            status.innerText = "Listening continuously...";
-        };
+      recognition.lang = "en-US";
+      recognition.continuous = true;
+      recognition.interimResults = true;
 
-        recognition.onresult = function(event) {
-            const transcript =
-                event.results[event.results.length - 1][0]
-                    .transcript.toLowerCase().trim();
+      recognition.onstart = function() {
+        isListening = true;
+        status.innerText = "Listening continuously...";
+      };
 
-            result.innerText = "You said: " + transcript;
+      recognition.onresult = function(event) {
 
-           // Send commands to ESP32
-const ESP32_IP = "http://192.168.4.1";
+        let transcript = "";
 
-if (transcript.includes("turn on") ||
-    transcript.includes("mist on") ||
-    transcript.includes("start mist")) {
+        for (let i = event.resultIndex;
+             i < event.results.length; i++) {
 
-    fetch(ESP32_IP + "/on")
-        .then(response => {
-            status.innerText = "Mist maker ON command sent";
-        })
-        .catch(error => {
-            status.innerText = "Failed to connect to ESP32";
-        });
-
-} else if (transcript.includes("turn off") ||
-           transcript.includes("mist off") ||
-           transcript.includes("stop mist")) {
-
-    fetch(ESP32_IP + "/off")
-        .then(response => {
-            status.innerText = "Mist maker OFF command sent";
-        })
-        .catch(error => {
-            status.innerText = "Failed to connect to ESP32";
-        });
-}
-        };
-
-        recognition.onerror = function(event) {
-            status.innerText = "Speech error: " + event.error;
-        };
-
-        recognition.onend = function() {
-            isListening = false;
-
-            if (keepListening) {
-                status.innerText = "Restarting listening...";
-                setTimeoutRestart();
-            } else {
-                status.innerText = "Stopped.";
-            }
-        };
-    }
-
-    function setTimeoutRestart() {
-        if (!keepListening || !recognition) return;
-
-        try {
-            recognition.start();
-        } catch (error) {
-            // Chrome may still be closing the previous session.
+          transcript += event.results[i][0].transcript;
         }
-    }
 
-    function startContinuousListening() {
+        transcript = transcript.toLowerCase().trim();
+
+        result.innerText = "You said: " + transcript;
+
+        if (event.results[event.results.length - 1].isFinal) {
+
+          if (
+            transcript.includes("turn on") ||
+            transcript.includes("mist on") ||
+            transcript.includes("start mist") ||
+            transcript.includes("switch on")
+          ) {
+            sendCommand("on");
+          }
+
+          else if (
+            transcript.includes("turn off") ||
+            transcript.includes("mist off") ||
+            transcript.includes("stop mist") ||
+            transcript.includes("switch off")
+          ) {
+            sendCommand("off");
+          }
+        }
+      };
+
+      recognition.onerror = function(event) {
+
+        status.innerText = "Speech error: " + event.error;
+
+        console.log("Speech error:", event.error);
+      };
+
+      recognition.onend = function() {
+
+        isListening = false;
+
+        if (keepListening) {
+
+          status.innerText = "Restarting listening...";
+
+          setTimeout(function() {
+
+            if (keepListening && !isListening) {
+              try {
+                recognition.start();
+              } catch (error) {
+                console.log("Restart error:", error);
+              }
+            }
+
+          }, 1000);
+        }
+      };
+
+      // START AUTOMATICALLY
+      window.addEventListener("load", function() {
+
         keepListening = true;
 
-        if (recognition && !isListening) {
-            recognition.start();
+        try {
+          recognition.start();
+        } catch (error) {
+          status.innerText = "Unable to start voice recognition.";
+          console.log(error);
         }
+
+      });
+
     }
 
-    function stopContinuousListening() {
-        keepListening = false;
+  </script>
 
-        if (recognition && isListening) {
-            recognition.stop();
-        }
-    }
-
-    // Start listening after the page loads.
-    window.addEventListener("load", function() {
-        startContinuousListening();
-    });
-</script>
 </body>
 </html>

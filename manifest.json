@@ -1,0 +1,22 @@
+{
+  "name": "Voice Mist Maker",
+  "short_name": "Mist Maker",
+  "description": "Voice-controlled ESP32 mist maker",
+  "start_url": "./voice.html",
+  "display": "standalone",
+  "background_color": "#eaf6ff",
+  "theme_color": "#0077b6",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

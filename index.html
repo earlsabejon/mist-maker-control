@@ -147,59 +147,33 @@ if (!SpeechRecognition) {
         status.innerText = "Listening continuously...";
     };
 
-    recognition.onresult = function(event) {
+recognition.onresult = function(event) {
 
-        let transcript = "";
+    for (let i = event.resultIndex; i < event.results.length; i++) {
 
-        // Read all results from this recognition session
-        for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcript = event.results[i][0].transcript
+            .toLowerCase()
+            .trim();
 
-            transcript += event.results[i][0].transcript + " ";
+        result.innerText = "You said: " +
+            transcript.split(/\s+/).slice(-5).join(" ");
+
+        // Detect ON immediately, even during incomplete speech
+        if (/\bon\b/.test(transcript)) {
+
+            sendCommand("on");
+            status.innerText = "ON command detected!";
+            continue;
         }
 
-        transcript = transcript.toLowerCase().trim();
+        // Detect OFF immediately, even during incomplete speech
+        if (/\boff\b/.test(transcript)) {
 
-        // Limit display to the last 5 words
-        const words = transcript.split(/\s+/);
-        const limitedSpeech = words.slice(-5).join(" ");
-
-        result.innerText = "You said: " + limitedSpeech;
-
-        // Process only finalized speech
-        const lastResult = event.results[event.results.length - 1];
-
-        if (lastResult.isFinal) {
-
-            const now = Date.now();
-
-            // Prevent commands from triggering too frequently
-            if (now - lastCommandTime < 1500) {
-                return;
-            }
-
-            if (
-                transcript.includes("turn on") ||
-                transcript.includes("start mist") ||
-                transcript.includes("mist on") ||
-                transcript.includes("switch on")
-            ) {
-
-                lastCommandTime = now;
-                sendCommand("on");
-
-            } else if (
-                transcript.includes("turn off") ||
-                transcript.includes("stop mist") ||
-                transcript.includes("mist off") ||
-                transcript.includes("switch off")
-            ) {
-
-                lastCommandTime = now;
-                sendCommand("off");
-            }
+            sendCommand("off");
+            status.innerText = "OFF command detected!";
         }
-    };
-
+    }
+};
     recognition.onerror = function(event) {
 
         console.log("Speech error:", event.error);

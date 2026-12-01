@@ -73,55 +73,139 @@
   <p id="result">You said: Nothing yet</p>
 
 <script>
+
 const SpeechRecognition =
     window.SpeechRecognition ||
     window.webkitSpeechRecognition;
 
 const status = document.getElementById("status");
 const result = document.getElementById("result");
+const ipInput = document.getElementById("ip");
 
+let recognition;
+let keepListening = true;
+let isListening = false;
+
+// SEND COMMAND TO ESP32
+function sendCommand(command) {
+
+    const ESP32_IP = "http://" + ipInput.value.trim();
+
+    status.innerText = "Sending " + command + " command...";
+
+    fetch(ESP32_IP + "/" + command)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error("HTTP error");
+            }
+
+            status.innerText = "ESP32: " + command.toUpperCase() + " sent!";
+        })
+        .catch(error => {
+            status.innerText = "Failed to connect to ESP32";
+            console.log("Connection error:", error);
+        });
+}
+
+// SPEECH RECOGNITION
 if (!SpeechRecognition) {
-    status.innerText = "Speech recognition is not supported.";
+
+    status.innerText = "Speech recognition not supported.";
+
 } else {
 
-    const recognition = new SpeechRecognition();
+    recognition = new SpeechRecognition();
 
     recognition.lang = "en-US";
-    recognition.continuous = false;
+    recognition.continuous = true;
     recognition.interimResults = true;
 
     recognition.onstart = function() {
-        status.innerText = "Microphone started. Speak now!";
+        isListening = true;
+        status.innerText = "Listening continuously...";
     };
 
     recognition.onresult = function(event) {
-        let text = "";
 
-        for (let i = 0; i < event.results.length; i++) {
-            text += event.results[i][0].transcript;
+        const lastResult =
+            event.results[event.results.length - 1];
+
+        const transcript =
+            lastResult[0].transcript.toLowerCase().trim();
+
+        result.innerText = "You said: " + transcript;
+
+        if (lastResult.isFinal) {
+
+            console.log("Recognized:", transcript);
+
+            if (
+                transcript.includes("turn on") ||
+                transcript.includes("start mist") ||
+                transcript.includes("mist on") ||
+                transcript.includes("switch on")
+            ) {
+                sendCommand("on");
+            }
+
+            else if (
+                transcript.includes("turn off") ||
+                transcript.includes("stop mist") ||
+                transcript.includes("mist off") ||
+                transcript.includes("switch off")
+            ) {
+                sendCommand("off");
+            }
+
+            else {
+                status.innerText = "Command not recognized.";
+            }
         }
-
-        result.innerText = "You said: " + text;
     };
 
     recognition.onerror = function(event) {
-        status.innerText = "Error: " + event.error;
+        status.innerText = "Speech error: " + event.error;
+        console.log(event.error);
     };
 
     recognition.onend = function() {
-        console.log("Recognition ended.");
-    };
 
-    window.testVoice = function() {
-        result.innerText = "You said: Nothing yet";
-        status.innerText = "Starting...";
+        isListening = false;
 
-        try {
-            recognition.start();
-        } catch (error) {
-            status.innerText = "Start error: " + error.message;
+        if (keepListening) {
+
+            setTimeout(function() {
+                try {
+                    recognition.start();
+                } catch (error) {
+                    console.log("Restart:", error);
+                }
+            }, 1000);
         }
     };
+
+    // START RECOGNITION
+    window.testVoice = function() {
+
+        keepListening = true;
+
+        if (!isListening) {
+            try {
+                recognition.start();
+            } catch (error) {
+                console.log("Start:", error);
+            }
+        }
+    };
+}
+
+// MANUAL BUTTONS ALSO WORK
+function stopVoice() {
+    keepListening = false;
+
+    if (recognition && isListening) {
+        recognition.stop();
+    }
 }
 </script>
 

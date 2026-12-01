@@ -72,143 +72,58 @@
   <p id="status">Starting voice recognition...</p>
   <p id="result">You said: Nothing yet</p>
 
-  <script>
+<script>
+const SpeechRecognition =
+    window.SpeechRecognition ||
+    window.webkitSpeechRecognition;
 
-    const SpeechRecognition =
-      window.SpeechRecognition ||
-      window.webkitSpeechRecognition;
+const status = document.getElementById("status");
+const result = document.getElementById("result");
 
-    const status = document.getElementById("status");
-    const result = document.getElementById("result");
-    const ipInput = document.getElementById("ip");
+if (!SpeechRecognition) {
+    status.innerText = "Speech recognition is not supported.";
+} else {
 
-    let recognition;
-    let keepListening = true;
-    let isListening = false;
+    const recognition = new SpeechRecognition();
 
-    // SEND COMMAND TO ESP32
-    function sendCommand(command) {
+    recognition.lang = "en-US";
+    recognition.continuous = false;
+    recognition.interimResults = true;
 
-      const ESP32_IP = "http://" + ipInput.value.trim();
+    recognition.onstart = function() {
+        status.innerText = "Microphone started. Speak now!";
+    };
 
-      status.innerText = "Sending " + command + " command...";
+    recognition.onresult = function(event) {
+        let text = "";
 
-      fetch(ESP32_IP + "/" + command)
-        .then(response => {
-          if (!response.ok) {
-            throw new Error("HTTP error");
-          }
-
-          status.innerText = "Mist maker " + command.toUpperCase() + " command sent!";
-        })
-        .catch(error => {
-          status.innerText =
-            "Connection error. Check ESP32 IP and Wi-Fi.";
-          console.log(error);
-        });
-    }
-
-    // SPEECH RECOGNITION
-    if (!SpeechRecognition) {
-
-      status.innerText =
-        "Speech recognition is not supported. Use Chrome.";
-
-    } else {
-
-      recognition = new SpeechRecognition();
-
-      recognition.lang = "en-US";
-      recognition.continuous = true;
-      recognition.interimResults = true;
-
-      recognition.onstart = function() {
-        isListening = true;
-        status.innerText = "Listening continuously...";
-      };
-
-      recognition.onresult = function(event) {
-
-        let transcript = "";
-
-        for (let i = event.resultIndex;
-             i < event.results.length; i++) {
-
-          transcript += event.results[i][0].transcript;
+        for (let i = 0; i < event.results.length; i++) {
+            text += event.results[i][0].transcript;
         }
 
-        transcript = transcript.toLowerCase().trim();
+        result.innerText = "You said: " + text;
+    };
 
-        result.innerText = "You said: " + transcript;
+    recognition.onerror = function(event) {
+        status.innerText = "Error: " + event.error;
+    };
 
-        if (event.results[event.results.length - 1].isFinal) {
+    recognition.onend = function() {
+        console.log("Recognition ended.");
+    };
 
-          if (
-            transcript.includes("turn on") ||
-            transcript.includes("mist on") ||
-            transcript.includes("start mist") ||
-            transcript.includes("switch on")
-          ) {
-            sendCommand("on");
-          }
-
-          else if (
-            transcript.includes("turn off") ||
-            transcript.includes("mist off") ||
-            transcript.includes("stop mist") ||
-            transcript.includes("switch off")
-          ) {
-            sendCommand("off");
-          }
-        }
-      };
-
-      recognition.onerror = function(event) {
-
-        status.innerText = "Speech error: " + event.error;
-
-        console.log("Speech error:", event.error);
-      };
-
-      recognition.onend = function() {
-
-        isListening = false;
-
-        if (keepListening) {
-
-          status.innerText = "Restarting listening...";
-
-          setTimeout(function() {
-
-            if (keepListening && !isListening) {
-              try {
-                recognition.start();
-              } catch (error) {
-                console.log("Restart error:", error);
-              }
-            }
-
-          }, 1000);
-        }
-      };
-
-      // START AUTOMATICALLY
-      window.addEventListener("load", function() {
-
-        keepListening = true;
+    window.testVoice = function() {
+        result.innerText = "You said: Nothing yet";
+        status.innerText = "Starting...";
 
         try {
-          recognition.start();
+            recognition.start();
         } catch (error) {
-          status.innerText = "Unable to start voice recognition.";
-          console.log(error);
+            status.innerText = "Start error: " + error.message;
         }
-
-      });
-
-    }
-
-  </script>
+    };
+}
+</script>
 
 </body>
 </html>

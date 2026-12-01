@@ -69,63 +69,66 @@
         <p id="result">Your voice will appear here.</p>
     </div>
 
-    <script>
-        const SpeechRecognition =
-            window.SpeechRecognition ||
-            window.webkitSpeechRecognition;
+   <script>
+    const SpeechRecognition =
+        window.SpeechRecognition ||
+        window.webkitSpeechRecognition;
 
-        const status = document.getElementById("status");
-        const result = document.getElementById("result");
+    const status = document.getElementById("status");
+    const result = document.getElementById("result");
+    const listenBtn = document.getElementById("listenBtn");
+    const stopBtn = document.getElementById("stopBtn");
 
-        let recognition;
+    let recognition;
+    let listening = false;
 
-        if (!SpeechRecognition) {
-            status.innerText =
-                "Speech recognition is not supported.";
-        } else {
-            recognition = new SpeechRecognition();
+    if (!SpeechRecognition) {
+        status.innerText = "Speech recognition is not supported.";
+        listenBtn.disabled = true;
+    } else {
+        recognition = new SpeechRecognition();
 
-            recognition.lang = "en-US";
-            recognition.continuous = false;
-            recognition.interimResults = false;
+        recognition.lang = "en-US";
+        recognition.continuous = true;
+        recognition.interimResults = false;
 
-            recognition.onstart = function() {
-                status.innerText = "Listening...";
-            };
+        recognition.onstart = function() {
+            listening = true;
+            status.innerText = "Listening...";
+        };
 
-            recognition.onresult = function(event) {
-                const command =
-                    event.results[0][0].transcript.toLowerCase();
+        recognition.onresult = function(event) {
+            const command =
+                event.results[event.results.length - 1][0].transcript;
 
-                result.innerText = command;
-                status.innerText = "Voice recognized!";
-            };
+            result.innerText = "You said: " + command;
+        };
 
-            recognition.onerror = function(event) {
-                status.innerText = "Error: " + event.error;
-            };
+        recognition.onerror = function(event) {
+            status.innerText = "Error: " + event.error;
+        };
 
-            recognition.onend = function() {
-                if (status.innerText === "Listening...") {
-                    status.innerText = "Listening stopped.";
-                }
-            };
+        recognition.onend = function() {
+            listening = false;
+            status.innerText = "Listening stopped.";
+        };
+    }
+
+    listenBtn.onclick = function() {
+        if (recognition && !listening) {
+            result.innerText = "Waiting for your voice...";
+            status.innerText = "Starting...";
+            recognition.start();
         }
+    };
 
-        document.getElementById("listenBtn").onclick = function() {
-            if (recognition) {
-                result.innerText = "Waiting for your voice...";
-                recognition.start();
-            }
-        };
-
-        document.getElementById("stopBtn").onclick = function() {
-            if (recognition) {
-                recognition.stop();
-                status.innerText = "Stopped.";
-            }
-        };
-    </script>
+    stopBtn.onclick = function() {
+        if (recognition && listening) {
+            recognition.stop();
+            status.innerText = "Stopping...";
+        }
+    };
+</script>
 
 </body>
 </html>

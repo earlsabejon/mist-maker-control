@@ -69,22 +69,20 @@
         <p id="result">Your voice will appear here.</p>
     </div>
 
-   <script>
+  <script>
     const SpeechRecognition =
         window.SpeechRecognition ||
         window.webkitSpeechRecognition;
 
     const status = document.getElementById("status");
     const result = document.getElementById("result");
-    const listenBtn = document.getElementById("listenBtn");
-    const stopBtn = document.getElementById("stopBtn");
 
     let recognition;
-    let listening = false;
+    let keepListening = true;
+    let isListening = false;
 
     if (!SpeechRecognition) {
-        status.innerText = "Speech recognition is not supported.";
-        listenBtn.disabled = true;
+        status.innerText = "Speech recognition not supported.";
     } else {
         recognition = new SpeechRecognition();
 
@@ -93,42 +91,76 @@
         recognition.interimResults = false;
 
         recognition.onstart = function() {
-            listening = true;
-            status.innerText = "Listening...";
+            isListening = true;
+            status.innerText = "Listening continuously...";
         };
 
         recognition.onresult = function(event) {
-            const command =
-                event.results[event.results.length - 1][0].transcript;
+            const transcript =
+                event.results[event.results.length - 1][0]
+                    .transcript.toLowerCase().trim();
 
-            result.innerText = "You said: " + command;
+            result.innerText = "You said: " + transcript;
+
+            // Voice commands will be connected to the ESP32 here.
+            if (transcript.includes("turn on") ||
+                transcript.includes("mist on")) {
+
+                status.innerText = "ON command recognized";
+
+            } else if (transcript.includes("turn off") ||
+                       transcript.includes("mist off")) {
+
+                status.innerText = "OFF command recognized";
+            }
         };
 
         recognition.onerror = function(event) {
-            status.innerText = "Error: " + event.error;
+            status.innerText = "Speech error: " + event.error;
         };
 
         recognition.onend = function() {
-            listening = false;
-            status.innerText = "Listening stopped.";
+            isListening = false;
+
+            if (keepListening) {
+                status.innerText = "Restarting listening...";
+                setTimeoutRestart();
+            } else {
+                status.innerText = "Stopped.";
+            }
         };
     }
 
-    listenBtn.onclick = function() {
-        if (recognition && !listening) {
-            result.innerText = "Waiting for your voice...";
-            status.innerText = "Starting...";
+    function setTimeoutRestart() {
+        if (!keepListening || !recognition) return;
+
+        try {
+            recognition.start();
+        } catch (error) {
+            // Chrome may still be closing the previous session.
+        }
+    }
+
+    function startContinuousListening() {
+        keepListening = true;
+
+        if (recognition && !isListening) {
             recognition.start();
         }
-    };
+    }
 
-    stopBtn.onclick = function() {
-        if (recognition && listening) {
+    function stopContinuousListening() {
+        keepListening = false;
+
+        if (recognition && isListening) {
             recognition.stop();
-            status.innerText = "Stopping...";
         }
-    };
-</script>
+    }
 
+    // Start listening after the page loads.
+    window.addEventListener("load", function() {
+        startContinuousListening();
+    });
+</script>
 </body>
 </html>

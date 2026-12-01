@@ -1,0 +1,131 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mist Maker Voice Control</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            background: #101827;
+            color: white;
+            padding: 30px 15px;
+        }
+
+        .container {
+            max-width: 400px;
+            margin: auto;
+            padding: 25px;
+            background: #1e293b;
+            border-radius: 20px;
+        }
+
+        button {
+            padding: 16px;
+            width: 100%;
+            border: none;
+            border-radius: 12px;
+            font-size: 18px;
+            margin-top: 15px;
+            cursor: pointer;
+        }
+
+        #listenBtn {
+            background: #22c55e;
+            color: white;
+        }
+
+        #stopBtn {
+            background: #ef4444;
+            color: white;
+        }
+
+        #status {
+            color: #93c5fd;
+            margin: 20px 0;
+        }
+
+        #result {
+            font-size: 20px;
+            min-height: 60px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <h1>💧 Mist Maker</h1>
+
+        <p id="status">Ready to listen</p>
+
+        <button id="listenBtn">🎤 Start Listening</button>
+        <button id="stopBtn">⏹ Stop Listening</button>
+
+        <h3>Recognized Voice</h3>
+        <p id="result">Your voice will appear here.</p>
+    </div>
+
+    <script>
+        const SpeechRecognition =
+            window.SpeechRecognition ||
+            window.webkitSpeechRecognition;
+
+        const status = document.getElementById("status");
+        const result = document.getElementById("result");
+
+        let recognition;
+
+        if (!SpeechRecognition) {
+            status.innerText =
+                "Speech recognition is not supported.";
+        } else {
+            recognition = new SpeechRecognition();
+
+            recognition.lang = "en-US";
+            recognition.continuous = false;
+            recognition.interimResults = false;
+
+            recognition.onstart = function() {
+                status.innerText = "Listening...";
+            };
+
+            recognition.onresult = function(event) {
+                const command =
+                    event.results[0][0].transcript.toLowerCase();
+
+                result.innerText = command;
+                status.innerText = "Voice recognized!";
+            };
+
+            recognition.onerror = function(event) {
+                status.innerText = "Error: " + event.error;
+            };
+
+            recognition.onend = function() {
+                if (status.innerText === "Listening...") {
+                    status.innerText = "Listening stopped.";
+                }
+            };
+        }
+
+        document.getElementById("listenBtn").onclick = function() {
+            if (recognition) {
+                result.innerText = "Waiting for your voice...";
+                recognition.start();
+            }
+        };
+
+        document.getElementById("stopBtn").onclick = function() {
+            if (recognition) {
+                recognition.stop();
+                status.innerText = "Stopped.";
+            }
+        };
+    </script>
+
+</body>
+</html>

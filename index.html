@@ -134,7 +134,10 @@ if (!SpeechRecognition) {
         const transcript =
             lastResult[0].transcript.toLowerCase().trim();
 
-        result.innerText = "You said: " + transcript;
+       const words = transcript.split(" ");
+const limitedSpeech = words.slice(-5).join(" ");
+
+result.innerText = "You said: " + limitedSpeech;
 
         if (lastResult.isFinal) {
 

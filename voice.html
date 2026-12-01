@@ -101,17 +101,33 @@
 
             result.innerText = "You said: " + transcript;
 
-            // Voice commands will be connected to the ESP32 here.
-            if (transcript.includes("turn on") ||
-                transcript.includes("mist on")) {
+           // Send commands to ESP32
+const ESP32_IP = "http://192.168.4.1";
 
-                status.innerText = "ON command recognized";
+if (transcript.includes("turn on") ||
+    transcript.includes("mist on") ||
+    transcript.includes("start mist")) {
 
-            } else if (transcript.includes("turn off") ||
-                       transcript.includes("mist off")) {
+    fetch(ESP32_IP + "/on")
+        .then(response => {
+            status.innerText = "Mist maker ON command sent";
+        })
+        .catch(error => {
+            status.innerText = "Failed to connect to ESP32";
+        });
 
-                status.innerText = "OFF command recognized";
-            }
+} else if (transcript.includes("turn off") ||
+           transcript.includes("mist off") ||
+           transcript.includes("stop mist")) {
+
+    fetch(ESP32_IP + "/off")
+        .then(response => {
+            status.innerText = "Mist maker OFF command sent";
+        })
+        .catch(error => {
+            status.innerText = "Failed to connect to ESP32";
+        });
+}
         };
 
         recognition.onerror = function(event) {

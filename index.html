@@ -163,26 +163,37 @@ function startCountdown(seconds) {
 }
 
 // SEND COMMAND TO ESP32
-function sendCommand(command, spokenDuration = null) {
+function sendCommand(command, spokenDuration = null, useInputDuration = false) {
 
     const ESP32_IP = "http://" + ipInput.value.trim();
 
     let url = ESP32_IP + "/" + command;
+    let duration = null;
 
     if (command === "on") {
 
-        let duration = spokenDuration !== null
-            ? spokenDuration
-            : Number(durationInput.value);
+        if (spokenDuration !== null) {
+            duration = spokenDuration;
+        } 
+        else if (useInputDuration) {
+            duration = Number(durationInput.value);
+        }
 
-        if (!duration || duration <= 0) {
+        if (duration !== null && (!duration || duration <= 0)) {
             status.innerText = "Enter a valid duration!";
             return;
         }
 
-        url += "?duration=" + encodeURIComponent(duration);
-
-        startCountdown(duration);
+        // Only attach duration when a duration was requested
+        if (duration !== null) {
+            url += "?duration=" + encodeURIComponent(duration);
+            startCountdown(duration);
+        } else {
+            clearInterval(countdownInterval);
+            countdownInterval = null;
+            timerDisplay.innerText = "ON";
+            timerStatus.innerText = "Mist maker is running continuously";
+        }
     }
 
     if (command === "off") {
@@ -223,7 +234,6 @@ function sendCommand(command, spokenDuration = null) {
         console.log(error);
     });
 }
-
 // PROCESS VOICE COMMAND
 function processCommand(command) {
 

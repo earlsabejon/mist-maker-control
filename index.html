@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html>
 <head>
@@ -49,6 +50,17 @@ input {
     font-weight: bold;
     color: #0077b6;
 }
+
+#timer {
+    font-size: 55px;
+    font-weight: bold;
+    color: #0077b6;
+    margin: 20px 0;
+}
+
+#result {
+    font-size: 16px;
+}
 </style>
 </head>
 
@@ -64,7 +76,11 @@ input {
 <p>Duration (seconds):</p>
 <input id="duration" type="number" value="60" min="1">
 
-<br><br>
+<h2>Remaining Time</h2>
+<div id="timer">00:00</div>
+<p id="timerStatus">Mist maker is OFF</p>
+
+<br>
 
 <button class="on" onclick="sendCommand('on')">
 Turn ON
@@ -86,11 +102,65 @@ const status = document.getElementById("status");
 const result = document.getElementById("result");
 const ipInput = document.getElementById("ip");
 const durationInput = document.getElementById("duration");
+const timerDisplay = document.getElementById("timer");
+const timerStatus = document.getElementById("timerStatus");
 
 let recognition;
 let keepListening = true;
 let isListening = false;
 let lastCommandTime = 0;
+
+let countdownInterval = null;
+let remainingSeconds = 0;
+
+// DISPLAY TIMER
+function displayTime(seconds) {
+
+    const minutes = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+
+    timerDisplay.innerText =
+        String(minutes).padStart(2, "0") + ":" +
+        String(secs).padStart(2, "0");
+}
+
+// STOP COUNTDOWN
+function stopCountdown() {
+
+    clearInterval(countdownInterval);
+    countdownInterval = null;
+    remainingSeconds = 0;
+
+    displayTime(0);
+    timerStatus.innerText = "Mist maker is OFF";
+}
+
+// START COUNTDOWN
+function startCountdown(seconds) {
+
+    clearInterval(countdownInterval);
+
+    remainingSeconds = seconds;
+
+    displayTime(remainingSeconds);
+    timerStatus.innerText = "Mist maker is ON";
+
+    countdownInterval = setInterval(function() {
+
+        remainingSeconds--;
+
+        if (remainingSeconds <= 0) {
+
+            stopCountdown();
+            timerStatus.innerText = "Duration complete";
+
+            return;
+        }
+
+        displayTime(remainingSeconds);
+
+    }, 1000);
+}
 
 // SEND COMMAND TO ESP32
 function sendCommand(command, spokenDuration = null) {
@@ -111,6 +181,12 @@ function sendCommand(command, spokenDuration = null) {
         }
 
         url += "?duration=" + encodeURIComponent(duration);
+
+        startCountdown(duration);
+    }
+
+    if (command === "off") {
+        stopCountdown();
     }
 
     status.innerText = "Sending " + command + "...";
@@ -155,7 +231,6 @@ function processCommand(command) {
 
     const now = Date.now();
 
-    // Prevent repeated commands
     if (now - lastCommandTime < 2000) {
         return;
     }
@@ -174,7 +249,7 @@ function processCommand(command) {
         return;
     }
 
-    // DETECT DURATION IN SPEECH
+    // DETECT DURATION
     const match = command.match(
         /(\d+)\s*(second|seconds|minute|minutes|hour|hours)/
     );
@@ -209,9 +284,6 @@ function processCommand(command) {
         lastCommandTime = now;
 
         if (spokenDuration !== null) {
-
-            status.innerText =
-                "Voice duration: " + spokenDuration + " seconds";
 
             sendCommand("on", spokenDuration);
 

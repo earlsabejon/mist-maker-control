@@ -225,6 +225,12 @@ function stopVoice() {
 }
 
 </script>
-
+<script>
+if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("./service-worker.js")
+        .then(() => console.log("App ready"))
+        .catch(error => console.error("Service Worker error:", error));
+}
+</script>
 </body>
 </html>
